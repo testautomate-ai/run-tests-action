@@ -1,0 +1,32 @@
+name: Product Loop regression
+description: Run a Product Loop test suite on every push or PR, and report the graded verdict as a check and a PR comment.
+branding: { icon: check-circle, color: purple }
+inputs:
+  api-url: { description: "Your Product Loop server, e.g. https://api.example.com", required: true }
+  token: { description: "An API token from Settings → API tokens (store it as a repo secret)", required: true }
+  app: { description: "The app whose tests to run, as named on the Tests page", required: true }
+  tests: { description: "Comma-separated test ids to run instead of the whole suite", required: false, default: "" }
+  fail-on-blocked: { description: "Fail the check when tests couldn't be judged (app or runner down), not only when they fail", required: false, default: "false" }
+  timeout-minutes: { description: "How long to wait for the suite to finish", required: false, default: "30" }
+  comment: { description: "Post (and update) one comment with the results on the pull request", required: false, default: "true" }
+  github-token: { description: "Token used to comment on the PR", required: false, default: "${{ github.token }}" }
+outputs:
+  verdict: { description: "pass, fail or blocked", value: "${{ steps.run.outputs.verdict }}" }
+  run-id: { description: "The Product Loop CI run id", value: "${{ steps.run.outputs.run-id }}" }
+runs:
+  using: composite
+  steps:
+    - id: run
+      shell: bash
+      run: '"$GITHUB_ACTION_PATH/run.sh"'
+      env:
+        PL_API_URL: ${{ inputs.api-url }}
+        PL_TOKEN: ${{ inputs.token }}
+        PL_APP: ${{ inputs.app }}
+        PL_TESTS: ${{ inputs.tests }}
+        PL_FAIL_ON_BLOCKED: ${{ inputs.fail-on-blocked }}
+        PL_TIMEOUT_MINUTES: ${{ inputs.timeout-minutes }}
+        PL_COMMENT: ${{ inputs.comment }}
+        PL_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        PL_PR: ${{ github.event.pull_request.number }}
+        GH_TOKEN: ${{ inputs.github-token }}
