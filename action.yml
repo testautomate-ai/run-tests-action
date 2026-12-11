@@ -1,18 +1,24 @@
-name: Product Loop regression
-description: Run a Product Loop test suite on every push or PR, and report the graded verdict as a check and a PR comment.
+name: TestAutomate regression
+description: Run a TestAutomate test suite on every push or PR — or only the tests the diff affects — and report the graded verdict as a check and a PR comment.
 branding: { icon: check-circle, color: purple }
 inputs:
-  api-url: { description: "Your Product Loop server, e.g. https://api.example.com", required: true }
+  api-url: { description: "Your TestAutomate server, e.g. https://api.example.com", required: true }
   token: { description: "An API token from Settings → API tokens (store it as a repo secret)", required: true }
   app: { description: "The app whose tests to run, as named on the Tests page", required: true }
-  tests: { description: "Comma-separated test ids to run instead of the whole suite", required: false, default: "" }
+  tests: { description: "Comma-separated test ids to run instead of the whole suite (in impact mode: always run these too)", required: false, default: "" }
+  mode: { description: "full — run the whole suite; impact — run only the tests the PR's changes affect (blast radius)", required: false, default: "full" }
+  preview-url: { description: "The PR's preview deploy to test instead of the app's own URL. Its host must match the app's preview pattern in TestAutomate", required: false, default: "" }
+  surfaces-file: { description: "The repo's map of code to app surfaces (impact mode). Optional", required: false, default: ".testautomate/surfaces.yml" }
+  fallback: { description: "impact mode, when changes can't be mapped: full | smoke | none. Overrides the surfaces file", required: false, default: "" }
+  dry-run: { description: "impact mode: only report which tests would run, without running them", required: false, default: "false" }
   fail-on-blocked: { description: "Fail the check when tests couldn't be judged (app or runner down), not only when they fail", required: false, default: "false" }
   timeout-minutes: { description: "How long to wait for the suite to finish", required: false, default: "30" }
   comment: { description: "Post (and update) one comment with the results on the pull request", required: false, default: "true" }
-  github-token: { description: "Token used to comment on the PR", required: false, default: "${{ github.token }}" }
+  github-token: { description: "Token used to list the PR's changed files and comment on the PR", required: false, default: "${{ github.token }}" }
 outputs:
   verdict: { description: "pass, fail or blocked", value: "${{ steps.run.outputs.verdict }}" }
-  run-id: { description: "The Product Loop CI run id", value: "${{ steps.run.outputs.run-id }}" }
+  run-id: { description: "The TestAutomate CI run id", value: "${{ steps.run.outputs.run-id }}" }
+  selected-tests: { description: "Comma-separated ids of the tests that ran (or, with dry-run, would run)", value: "${{ steps.run.outputs.selected-tests }}" }
 runs:
   using: composite
   steps:
@@ -20,13 +26,18 @@ runs:
       shell: bash
       run: '"$GITHUB_ACTION_PATH/run.sh"'
       env:
-        PL_API_URL: ${{ inputs.api-url }}
-        PL_TOKEN: ${{ inputs.token }}
-        PL_APP: ${{ inputs.app }}
-        PL_TESTS: ${{ inputs.tests }}
-        PL_FAIL_ON_BLOCKED: ${{ inputs.fail-on-blocked }}
-        PL_TIMEOUT_MINUTES: ${{ inputs.timeout-minutes }}
-        PL_COMMENT: ${{ inputs.comment }}
-        PL_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
-        PL_PR: ${{ github.event.pull_request.number }}
+        TA_API_URL: ${{ inputs.api-url }}
+        TA_TOKEN: ${{ inputs.token }}
+        TA_APP: ${{ inputs.app }}
+        TA_TESTS: ${{ inputs.tests }}
+        TA_MODE: ${{ inputs.mode }}
+        TA_PREVIEW_URL: ${{ inputs.preview-url }}
+        TA_SURFACES_FILE: ${{ inputs.surfaces-file }}
+        TA_FALLBACK: ${{ inputs.fallback }}
+        TA_DRY_RUN: ${{ inputs.dry-run }}
+        TA_FAIL_ON_BLOCKED: ${{ inputs.fail-on-blocked }}
+        TA_TIMEOUT_MINUTES: ${{ inputs.timeout-minutes }}
+        TA_COMMENT: ${{ inputs.comment }}
+        TA_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        TA_PR: ${{ github.event.pull_request.number }}
         GH_TOKEN: ${{ inputs.github-token }}
